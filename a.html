@@ -36,12 +36,10 @@
       left: 20px;
       color: #f0f4f8;
       background: rgba(15, 23, 42, 0.75);
-      backdrop-filter: blur(6px);
       padding: 10px 18px;
       border-radius: 8px;
       border: 1px solid rgba(255, 255, 255, 0.12);
       font-size: 14px;
-      letter-spacing: 0.5px;
       pointer-events: none;
     }
     #ui-hint b {
@@ -57,45 +55,54 @@
 
 <div id="game-wrapper">
   <div id="ui-hint">操作方式：按住鍵盤 <b>←</b> <b>→</b> 或 <b>A</b> <b>D</b> 左右行走</div>
-  <canvas id="scene"></canvas>
+  <canvas id="scene" width="1280" height="720"></canvas>
 </div>
 
 <script>
   const canvas = document.getElementById('scene');
   const ctx = canvas.getContext('2d');
 
-  // 設定內部高解析度畫布
   const WIDTH = 1280;
   const HEIGHT = 720;
-  canvas.width = WIDTH;
-  canvas.height = HEIGHT;
 
-  // 人物狀態設定（7.5頭身正常成人比例）
   const player = {
     x: WIDTH / 2,
-    y: 575, // 地面高度
+    y: 575,
     speed: 5.5,
-    facing: 1, // 1 為朝右, -1 為朝左
+    facing: 1,
     walkCycle: 0,
     isMoving: false
   };
 
-  // 鍵盤狀態監聽
   const keys = { ArrowLeft: false, ArrowRight: false, a: false, d: false };
-  window.addEventListener('keydown', (e) => {
+  window.addEventListener('keydown', function(e) {
     if (e.key in keys) keys[e.key] = true;
     if (e.key === 'A') keys.a = true;
     if (e.key === 'D') keys.d = true;
   });
-  window.addEventListener('keyup', (e) => {
+  window.addEventListener('keyup', function(e) {
     if (e.key in keys) keys[e.key] = false;
     if (e.key === 'A') keys.a = false;
     if (e.key === 'D') keys.d = false;
   });
 
-  // 繪製帶有光影層次的背景與聚光燈
+  // 通用圓角矩形繪製函式（相容所有瀏覽器）
+  function fillRoundRect(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+    ctx.fill();
+  }
+
   function drawEnvironment() {
-    // 1. 深邃空間背景漸層
     const bgGrad = ctx.createLinearGradient(0, 0, 0, HEIGHT);
     bgGrad.addColorStop(0, '#0f172a');
     bgGrad.addColorStop(0.75, '#1e293b');
@@ -103,19 +110,16 @@
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
 
-    // 2. 背景建築剪影（增加景深立體感）
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.6)';
     const pillars = [120, 380, 680, 960, 1180];
-    pillars.forEach((px, i) => {
+    for (let i = 0; i < pillars.length; i++) {
+      const px = pillars[i];
       const w = 60 + (i % 2) * 25;
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.6)';
       ctx.fillRect(px, 120, w, 455);
-      // 柱子邊緣微弱反光
       ctx.fillStyle = 'rgba(148, 163, 184, 0.06)';
       ctx.fillRect(px, 120, 4, 455);
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.6)';
-    });
+    }
 
-    // 3. 頂部聚光燈光束（跟隨人物位置產生動態光影）
     const lightX = player.x;
     const beamGrad = ctx.createRadialGradient(lightX, 80, 20, lightX, 450, 480);
     beamGrad.addColorStop(0, 'rgba(255, 248, 225, 0.22)');
@@ -130,7 +134,6 @@
     ctx.closePath();
     ctx.fill();
 
-    // 4. 立體透視地面
     const floorGrad = ctx.createLinearGradient(0, 565, 0, HEIGHT);
     floorGrad.addColorStop(0, '#1e293b');
     floorGrad.addColorStop(0.15, '#334155');
@@ -138,7 +141,6 @@
     ctx.fillStyle = floorGrad;
     ctx.fillRect(0, 565, WIDTH, HEIGHT - 565);
 
-    // 地面高光反光帶
     const floorHighlight = ctx.createRadialGradient(lightX, 580, 10, lightX, 580, 260);
     floorHighlight.addColorStop(0, 'rgba(255, 255, 255, 0.18)');
     floorHighlight.addColorStop(1, 'rgba(255, 255, 255, 0)');
@@ -146,12 +148,25 @@
     ctx.fillRect(0, 565, WIDTH, HEIGHT - 565);
   }
 
-  // 繪製帶有光影體積感的正常比例人物
+  function drawLimb(x1, y1, angle, length, widthTop, widthBot, colorDark, colorLight) {
+    ctx.save();
+    ctx.translate(x1, y1);
+    ctx.rotate(angle);
+
+    const grad = ctx.createLinearGradient(-widthTop / 2, 0, widthTop / 2, 0);
+    grad.addColorStop(0, colorDark);
+    grad.addColorStop(0.45, colorLight);
+    grad.addColorStop(1, colorDark);
+
+    ctx.fillStyle = grad;
+    fillRoundRect(-widthTop / 2, 0, widthTop, length, widthBot / 2);
+    ctx.restore();
+  }
+
   function drawHuman(x, y, facing, cycle, isMoving) {
     ctx.save();
     ctx.translate(x, y);
 
-    // 1. 地面接觸陰影（腳底最深、向外擴散）
     const shadowGrad = ctx.createRadialGradient(0, 5, 5, 0, 5, 65);
     shadowGrad.addColorStop(0, 'rgba(0, 0, 0, 0.75)');
     shadowGrad.addColorStop(0.6, 'rgba(0, 0, 0, 0.3)');
@@ -161,74 +176,46 @@
     ctx.ellipse(0, 5, 65, 14, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // 翻轉方向
     ctx.scale(facing, 1);
 
-    // 走路擺動角度與身體自然起伏
     const swing = isMoving ? Math.sin(cycle) * 0.48 : 0;
-    const bob = isMoving ? Math.abs(Math.cos(cycle)) * 5 : Math.sin(Date.now() * 0.003) * 1.5; // 待機時微弱呼吸起伏
+    const bob = isMoving ? Math.abs(Math.cos(cycle)) * 5 : Math.sin(Date.now() * 0.003) * 1.5;
 
     ctx.translate(0, -bob);
 
-    // 繪製單一肢體（帶圓柱立體光影漸層）的輔助函式
-    function drawLimb(x1, y1, angle, length, widthTop, widthBot, colorDark, colorLight) {
-      ctx.save();
-      ctx.translate(x1, y1);
-      ctx.rotate(angle);
+    drawLimb(0, -175, swing * 0.7, 78, 17, 13, '#1e293b', '#475569');
+    drawLimb(0, -105, -swing, 102, 22, 15, '#0f172a', '#334155');
 
-      const grad = ctx.createLinearGradient(-widthTop / 2, 0, widthTop / 2, 0);
-      grad.addColorStop(0, colorDark);   // 背光面
-      grad.addColorStop(0.45, colorLight); // 受光面
-      grad.addColorStop(1, colorDark);   // 邊緣陰影
-
-      ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.roundRect(-widthTop / 2, 0, widthTop, length, widthBot / 2);
-      ctx.fill();
-      ctx.restore();
-    }
-
-    // --- 後側手臂與後側腿（較暗以區分前後景深）---
-    drawLimb(0, -175, swing * 0.7, 78, 17, 13, '#1e293b', '#475569'); // 後手臂
-    drawLimb(0, -105, -swing, 102, 22, 15, '#0f172a', '#334155');     // 後腿
-
-    // --- 軀幹（正常成人肩腰比例 + 立體受光漸層）---
     const torsoGrad = ctx.createLinearGradient(-22, -185, 24, -100);
-    torsoGrad.addColorStop(0, '#1d4ed8'); // 暗部深藍
-    torsoGrad.addColorStop(0.5, '#3b82f6'); // 主色亮藍
-    torsoGrad.addColorStop(1, '#93c5fd'); // 正面高光邊緣
+    torsoGrad.addColorStop(0, '#1d4ed8');
+    torsoGrad.addColorStop(0.5, '#3b82f6');
+    torsoGrad.addColorStop(1, '#93c5fd');
     ctx.fillStyle = torsoGrad;
-    ctx.beginPath();
-    ctx.roundRect(-20, -185, 40, 86, 12);
-    ctx.fill();
+    fillRoundRect(-20, -185, 40, 86, 12);
 
-    // --- 頭部與頸部（7.5頭身比例）---
-    ctx.fillStyle = '#d97706'; // 頸部陰影
+    ctx.fillStyle = '#d97706';
     ctx.fillRect(-6, -198, 12, 16);
 
     const headGrad = ctx.createRadialGradient(5, -220, 3, 0, -216, 22);
-    headGrad.addColorStop(0, '#fed7aa'); // 臉部高光
-    headGrad.addColorStop(0.7, '#fdba74'); // 膚色
-    headGrad.addColorStop(1, '#c2410c'); // 後腦陰影
+    headGrad.addColorStop(0, '#fed7aa');
+    headGrad.addColorStop(0.7, '#fdba74');
+    headGrad.addColorStop(1, '#c2410c');
     ctx.fillStyle = headGrad;
     ctx.beginPath();
     ctx.ellipse(0, -216, 16, 20, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // 頭髮立體層次
     ctx.fillStyle = '#1e293b';
     ctx.beginPath();
     ctx.arc(-2, -219, 17, Math.PI * 0.85, Math.PI * 2.15);
     ctx.fill();
 
-    // --- 前側腿與前側手臂（較亮且有高光）---
-    drawLimb(0, -105, swing, 102, 23, 16, '#1e293b', '#64748b');       // 前腿
-    drawLimb(0, -175, -swing * 0.7, 78, 18, 14, '#2563eb', '#93c5fd'); // 前手臂
+    drawLimb(0, -105, swing, 102, 23, 16, '#1e293b', '#64748b');
+    drawLimb(0, -175, -swing * 0.7, 78, 18, 14, '#2563eb', '#93c5fd');
 
     ctx.restore();
   }
 
-  // 主更新迴圈
   function loop() {
     player.isMoving = false;
 
