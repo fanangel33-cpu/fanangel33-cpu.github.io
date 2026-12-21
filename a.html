@@ -3,118 +3,84 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>3D 真人比例互動網頁</title>
+  <title>光影立體風格 - 鍵盤移動互動</title>
   <style>
-    body { margin: 0; overflow: hidden; background-color: #1a1a1a; font-family: sans-serif; }
-    #ui-container {
-      position: absolute; top: 16px; left: 16px; color: white;
-      background: rgba(0, 0, 0, 0.65); padding: 12px 18px;
-      border-radius: 8px; pointer-events: none; z-index: 10;
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background-color: #11161d;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      overflow: hidden;
+      font-family: "Microsoft JhengHei", sans-serif;
     }
-    #loading {
-      position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
-      color: white; font-size: 1.2rem; background: rgba(0, 0, 0, 0.8);
-      padding: 15px 25px; border-radius: 8px;
+    #game-wrapper {
+      position: relative;
+      width: 100%;
+      max-width: 1000px;
+      aspect-ratio: 16 / 9;
+      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.8);
+      border-radius: 12px;
+      overflow: hidden;
+      background: #1a222d;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    #ui-hint {
+      position: absolute;
+      top: 18px;
+      left: 20px;
+      color: #f0f4f8;
+      background: rgba(15, 23, 42, 0.75);
+      backdrop-filter: blur(6px);
+      padding: 10px 18px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      font-size: 14px;
+      letter-spacing: 0.5px;
+      pointer-events: none;
+    }
+    #ui-hint b {
+      color: #60a5fa;
+      background: rgba(96, 165, 250, 0.15);
+      padding: 2px 6px;
+      border-radius: 4px;
+      margin: 0 2px;
     }
   </style>
-  <script type="importmap">
-    {
-      "imports": {
-        "three": "https://jsdelivr.net",
-        "three/addons/": "https://jsdelivr.net"
-      }
-    }
-  </script>
 </head>
 <body>
 
-<div id="ui-container">操作方式：請按鍵盤 <b>← / →</b> 或 <b>A / D</b> 鍵左右移動</div>
-<div id="loading">3D 人物模型載入中...</div>
+<div id="game-wrapper">
+  <div id="ui-hint">操作方式：按住鍵盤 <b>←</b> <b>→</b> 或 <b>A</b> <b>D</b> 左右行走</div>
+  <canvas id="scene"></canvas>
+</div>
 
-<script type="module">
-  import * as THREE from 'three';
-  import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+<script>
+  const canvas = document.getElementById('scene');
+  const ctx = canvas.getContext('2d');
 
-  // 1. 場景與環境設定
-  const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x87ceeb);
-  scene.fog = new THREE.Fog(0x87ceeb, 10, 50);
+  // 設定內部高解析度畫布
+  const WIDTH = 1280;
+  const HEIGHT = 720;
+  canvas.width = WIDTH;
+  canvas.height = HEIGHT;
 
-  const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
-  camera.position.set(0, 1.8, 5.5);
-  camera.lookAt(0, 1, 0);
+  // 人物狀態設定（7.5頭身正常成人比例）
+  const player = {
+    x: WIDTH / 2,
+    y: 575, // 地面高度
+    speed: 5.5,
+    facing: 1, // 1 為朝右, -1 為朝左
+    walkCycle: 0,
+    isMoving: false
+  };
 
-  const renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setSize(window.innerWidth, window.innerHeight);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  document.body.appendChild(renderer.domElement);
-
-  // 2. 擬真光影
-  const hemiLight = new THREE.HemisphereLight(0xffffff, 0x444444, 1.2);
-  hemiLight.position.set(0, 20, 0);
-  scene.add(hemiLight);
-
-  const dirLight = new THREE.DirectionalLight(0xffffff, 2.5);
-  dirLight.position.set(3, 10, 5);
-  dirLight.castShadow = true;
-  dirLight.shadow.camera.top = 4;
-  dirLight.shadow.camera.bottom = -4;
-  dirLight.shadow.camera.left = -6;
-  dirLight.shadow.camera.right = 6;
-  dirLight.shadow.mapSize.width = 2048;
-  dirLight.shadow.mapSize.height = 2048;
-  scene.add(dirLight);
-
-  // 3. 地面
-  const ground = new THREE.Mesh(
-    new THREE.PlaneGeometry(100, 100),
-    new THREE.MeshStandardMaterial({ color: 0x555555, roughness: 0.8 })
-  );
-  ground.rotation.x = -Math.PI / 2;
-  ground.receiveShadow = true;
-  scene.add(ground);
-
-  const grid = new THREE.GridHelper(100, 100, 0x000000, 0x000000);
-  grid.material.opacity = 0.2;
-  grid.material.transparent = true;
-  scene.add(grid);
-
-  // 4. 載入 3D 寫實比例模型（使用支援 CORS 的 jsDelivr CDN）
-  let player, mixer, idleAction, walkAction, activeAction;
-  const loader = new GLTFLoader();
-  const modelUrl = 'https://jsdelivr.net';
-
-  loader.load(modelUrl, (gltf) => {
-    document.getElementById('loading').style.display = 'none';
-    player = gltf.scene;
-    player.traverse((object) => {
-      if (object.isMesh) object.castShadow = true;
-    });
-    scene.add(player);
-
-    mixer = new THREE.AnimationMixer(player);
-    idleAction = mixer.clipAction(gltf.animations[0]);
-    walkAction = mixer.clipAction(gltf.animations[3]);
-    
-    idleAction.play();
-    activeAction = idleAction;
-  }, undefined, (error) => {
-    document.getElementById('loading').textContent = '模型載入失敗：' + error.message;
-    console.error(error);
-  });
-
-  function fadeToAction(newAction, duration) {
-    if (activeAction !== newAction && newAction) {
-      activeAction.fadeOut(duration);
-      newAction.reset().fadeIn(duration).play();
-      activeAction = newAction;
-    }
-  }
-
-  // 5. 鍵盤監聽
+  // 鍵盤狀態監聽
   const keys = { ArrowLeft: false, ArrowRight: false, a: false, d: false };
   window.addEventListener('keydown', (e) => {
     if (e.key in keys) keys[e.key] = true;
@@ -127,44 +93,170 @@
     if (e.key === 'D') keys.d = false;
   });
 
-  // 6. 動畫迴圈
-  const clock = new THREE.Clock();
-  const moveSpeed = 3.0;
-  const maxBoundary = 4.0;
+  // 繪製帶有光影層次的背景與聚光燈
+  function drawEnvironment() {
+    // 1. 深邃空間背景漸層
+    const bgGrad = ctx.createLinearGradient(0, 0, 0, HEIGHT);
+    bgGrad.addColorStop(0, '#0f172a');
+    bgGrad.addColorStop(0.75, '#1e293b');
+    bgGrad.addColorStop(1, '#0b0f17');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
 
-  function animate() {
-    requestAnimationFrame(animate);
-    const delta = clock.getDelta();
+    // 2. 背景建築剪影（增加景深立體感）
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.6)';
+    const pillars = [120, 380, 680, 960, 1180];
+    pillars.forEach((px, i) => {
+      const w = 60 + (i % 2) * 25;
+      ctx.fillRect(px, 120, w, 455);
+      // 柱子邊緣微弱反光
+      ctx.fillStyle = 'rgba(148, 163, 184, 0.06)';
+      ctx.fillRect(px, 120, 4, 455);
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.6)';
+    });
 
-    if (player && mixer) {
-      let isMoving = false;
+    // 3. 頂部聚光燈光束（跟隨人物位置產生動態光影）
+    const lightX = player.x;
+    const beamGrad = ctx.createRadialGradient(lightX, 80, 20, lightX, 450, 480);
+    beamGrad.addColorStop(0, 'rgba(255, 248, 225, 0.22)');
+    beamGrad.addColorStop(0.5, 'rgba(186, 230, 253, 0.08)');
+    beamGrad.addColorStop(1, 'rgba(15, 23, 42, 0)');
+    ctx.fillStyle = beamGrad;
+    ctx.beginPath();
+    ctx.moveTo(lightX - 90, 0);
+    ctx.lineTo(lightX + 90, 0);
+    ctx.lineTo(lightX + 380, 585);
+    ctx.lineTo(lightX - 380, 585);
+    ctx.closePath();
+    ctx.fill();
 
-      if (keys.ArrowLeft || keys.a) {
-        player.position.x = Math.max(-maxBoundary, player.position.x - moveSpeed * delta);
-        player.rotation.y = Math.PI / 2;
-        isMoving = true;
-      } else if (keys.ArrowRight || keys.d) {
-        player.position.x = Math.min(maxBoundary, player.position.x + moveSpeed * delta);
-        player.rotation.y = -Math.PI / 2;
-        isMoving = true;
-      } else {
-        player.rotation.y = Math.PI;
-      }
+    // 4. 立體透視地面
+    const floorGrad = ctx.createLinearGradient(0, 565, 0, HEIGHT);
+    floorGrad.addColorStop(0, '#1e293b');
+    floorGrad.addColorStop(0.15, '#334155');
+    floorGrad.addColorStop(1, '#090d16');
+    ctx.fillStyle = floorGrad;
+    ctx.fillRect(0, 565, WIDTH, HEIGHT - 565);
 
-      fadeToAction(isMoving ? walkAction : idleAction, 0.2);
-      mixer.update(delta);
-    }
-
-    renderer.render(scene, camera);
+    // 地面高光反光帶
+    const floorHighlight = ctx.createRadialGradient(lightX, 580, 10, lightX, 580, 260);
+    floorHighlight.addColorStop(0, 'rgba(255, 255, 255, 0.18)');
+    floorHighlight.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = floorHighlight;
+    ctx.fillRect(0, 565, WIDTH, HEIGHT - 565);
   }
 
-  animate();
+  // 繪製帶有光影體積感的正常比例人物
+  function drawHuman(x, y, facing, cycle, isMoving) {
+    ctx.save();
+    ctx.translate(x, y);
 
-  window.addEventListener('resize', () => {
-    camera.aspect = window.innerWidth / window.innerHeight;
-    camera.updateProjectionMatrix();
-    renderer.setSize(window.innerWidth, window.innerHeight);
-  });
+    // 1. 地面接觸陰影（腳底最深、向外擴散）
+    const shadowGrad = ctx.createRadialGradient(0, 5, 5, 0, 5, 65);
+    shadowGrad.addColorStop(0, 'rgba(0, 0, 0, 0.75)');
+    shadowGrad.addColorStop(0.6, 'rgba(0, 0, 0, 0.3)');
+    shadowGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = shadowGrad;
+    ctx.beginPath();
+    ctx.ellipse(0, 5, 65, 14, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 翻轉方向
+    ctx.scale(facing, 1);
+
+    // 走路擺動角度與身體自然起伏
+    const swing = isMoving ? Math.sin(cycle) * 0.48 : 0;
+    const bob = isMoving ? Math.abs(Math.cos(cycle)) * 5 : Math.sin(Date.now() * 0.003) * 1.5; // 待機時微弱呼吸起伏
+
+    ctx.translate(0, -bob);
+
+    // 繪製單一肢體（帶圓柱立體光影漸層）的輔助函式
+    function drawLimb(x1, y1, angle, length, widthTop, widthBot, colorDark, colorLight) {
+      ctx.save();
+      ctx.translate(x1, y1);
+      ctx.rotate(angle);
+
+      const grad = ctx.createLinearGradient(-widthTop / 2, 0, widthTop / 2, 0);
+      grad.addColorStop(0, colorDark);   // 背光面
+      grad.addColorStop(0.45, colorLight); // 受光面
+      grad.addColorStop(1, colorDark);   // 邊緣陰影
+
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.roundRect(-widthTop / 2, 0, widthTop, length, widthBot / 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // --- 後側手臂與後側腿（較暗以區分前後景深）---
+    drawLimb(0, -175, swing * 0.7, 78, 17, 13, '#1e293b', '#475569'); // 後手臂
+    drawLimb(0, -105, -swing, 102, 22, 15, '#0f172a', '#334155');     // 後腿
+
+    // --- 軀幹（正常成人肩腰比例 + 立體受光漸層）---
+    const torsoGrad = ctx.createLinearGradient(-22, -185, 24, -100);
+    torsoGrad.addColorStop(0, '#1d4ed8'); // 暗部深藍
+    torsoGrad.addColorStop(0.5, '#3b82f6'); // 主色亮藍
+    torsoGrad.addColorStop(1, '#93c5fd'); // 正面高光邊緣
+    ctx.fillStyle = torsoGrad;
+    ctx.beginPath();
+    ctx.roundRect(-20, -185, 40, 86, 12);
+    ctx.fill();
+
+    // --- 頭部與頸部（7.5頭身比例）---
+    ctx.fillStyle = '#d97706'; // 頸部陰影
+    ctx.fillRect(-6, -198, 12, 16);
+
+    const headGrad = ctx.createRadialGradient(5, -220, 3, 0, -216, 22);
+    headGrad.addColorStop(0, '#fed7aa'); // 臉部高光
+    headGrad.addColorStop(0.7, '#fdba74'); // 膚色
+    headGrad.addColorStop(1, '#c2410c'); // 後腦陰影
+    ctx.fillStyle = headGrad;
+    ctx.beginPath();
+    ctx.ellipse(0, -216, 16, 20, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 頭髮立體層次
+    ctx.fillStyle = '#1e293b';
+    ctx.beginPath();
+    ctx.arc(-2, -219, 17, Math.PI * 0.85, Math.PI * 2.15);
+    ctx.fill();
+
+    // --- 前側腿與前側手臂（較亮且有高光）---
+    drawLimb(0, -105, swing, 102, 23, 16, '#1e293b', '#64748b');       // 前腿
+    drawLimb(0, -175, -swing * 0.7, 78, 18, 14, '#2563eb', '#93c5fd'); // 前手臂
+
+    ctx.restore();
+  }
+
+  // 主更新迴圈
+  function loop() {
+    player.isMoving = false;
+
+    if (keys.ArrowLeft || keys.a) {
+      player.x = Math.max(70, player.x - player.speed);
+      player.facing = -1;
+      player.isMoving = true;
+    }
+    if (keys.ArrowRight || keys.d) {
+      player.x = Math.min(WIDTH - 70, player.x + player.speed);
+      player.facing = 1;
+      player.isMoving = true;
+    }
+
+    if (player.isMoving) {
+      player.walkCycle += 0.15;
+    } else {
+      player.walkCycle = 0;
+    }
+
+    ctx.clearRect(0, 0, WIDTH, HEIGHT);
+    drawEnvironment();
+    drawHuman(player.x, player.y, player.facing, player.walkCycle, player.isMoving);
+
+    requestAnimationFrame(loop);
+  }
+
+  loop();
 </script>
 </body>
 </html>
