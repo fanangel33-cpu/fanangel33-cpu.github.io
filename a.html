@@ -46,7 +46,7 @@
 
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setSize(window.innerWidth, window.innerHeight);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2)); // 優化高解析度螢幕效能
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -82,13 +82,13 @@
   grid.material.transparent = true;
   scene.add(grid);
 
-  // 4. 載入 3D 寫實比例模型
+  // 4. 載入 3D 寫實比例模型（使用支援 CORS 的 jsDelivr CDN）
   let player, mixer, idleAction, walkAction, activeAction;
   const loader = new GLTFLoader();
-  const modelUrl = 'https://threejs.org';
+  const modelUrl = 'https://jsdelivr.net';
 
   loader.load(modelUrl, (gltf) => {
-    document.getElementById('loading').style.display = 'none'; // 載入完成隱藏提示
+    document.getElementById('loading').style.display = 'none';
     player = gltf.scene;
     player.traverse((object) => {
       if (object.isMesh) object.castShadow = true;
@@ -102,7 +102,7 @@
     idleAction.play();
     activeAction = idleAction;
   }, undefined, (error) => {
-    document.getElementById('loading').textContent = '模型載入失敗，請檢查網路連線';
+    document.getElementById('loading').textContent = '模型載入失敗：' + error.message;
     console.error(error);
   });
 
