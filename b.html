@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>羽球人機對戰 - 21分制完整版</title>
+  <title>羽球人機對戰 - 21分制優化版</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
     body {
@@ -30,7 +30,6 @@
       width: 100%;
       height: 100%;
     }
-    /* 頂部控制列與計分板 */
     #top-bar {
       position: absolute;
       top: 12px;
@@ -74,7 +73,6 @@
     }
     .score-p { color: #38bdf8; }
     .score-ai { color: #f87171; }
-    /* 電腦版操作提示 */
     #pc-hint {
       position: absolute;
       bottom: 12px;
@@ -89,7 +87,6 @@
       white-space: nowrap;
     }
     #pc-hint b { color: #38bdf8; margin: 0 2px; }
-    /* 手機版虛擬控制器 */
     #mobile-controls {
       display: none;
       position: absolute;
@@ -148,7 +145,6 @@
     #btn-smash { border-color: #f87171; color: #fca5a5; width: 72px; height: 72px; }
     #btn-clear { border-color: #34d399; color: #6ee7b7; }
     #btn-jump { border-color: #38bdf8; color: #7dd3fc; margin-bottom: 28px; }
-    /* 賽末結算視窗 */
     #overlay-msg {
       display: none;
       position: absolute;
@@ -200,7 +196,6 @@
     電腦操作：<b>A / D</b> 或 <b>← / →</b> 移動 ｜ <b>W / ↑ / 空白鍵</b> 跳躍 ｜ <b>J</b> 高遠球 ｜ <b>K</b> 殺球
   </div>
 
-  <!-- 手機版虛擬控制器 -->
   <div id="mobile-controls">
     <div id="joystick-zone">
       <div id="joystick-knob"></div>
@@ -212,7 +207,6 @@
     </div>
   </div>
 
-  <!-- 比賽結束結算畫面 -->
   <div id="overlay-msg">
     <h2 id="winner-text">玩家獲勝！</h2>
     <p id="final-score-text" style="font-size: 20px; color: #cbd5e1;">21 : 18</p>
@@ -230,72 +224,65 @@
   const HEIGHT = 720;
   const GROUND_Y = 585;
   const NET_X = WIDTH / 2;
-  const NET_TOP = 445;
-
-  // 人物縮放比例（調整得比之前更精緻小巧，讓場地空間更大）
+  const NET_TOP = 455;
   const CHAR_SCALE = 0.72;
 
-  // 難度參數設定
+  // 難度參數設定（調整為更合理的來回對打節奏）
   const DIFFICULTIES = {
-    easy:   { aiSpeed: 3.4, reactDelay: 22, errorMargin: 45, smashChance: 0.15 },
-    normal: { aiSpeed: 5.0, reactDelay: 10, errorMargin: 22, smashChance: 0.45 },
-    hard:   { aiSpeed: 6.8, reactDelay: 3,  errorMargin: 8,  smashChance: 0.78 }
+    easy:   { aiSpeed: 3.6, reactDelay: 20, errorMargin: 50, smashChance: 0.12 },
+    normal: { aiSpeed: 5.2, reactDelay: 10, errorMargin: 24, smashChance: 0.35 },
+    hard:   { aiSpeed: 7.0, reactDelay: 4,  errorMargin: 10, smashChance: 0.65 }
   };
   let currentDiff = DIFFICULTIES.normal;
 
-  // 比賽計分與狀態（標準21分制，20平後領先2分獲勝，最高30分）
   const match = {
     pScore: 0,
     aiScore: 0,
-    server: 'player', // 'player' 或 'ai'
-    state: 'serve',   // 'serve', 'play', 'pointPause', 'gameover'
+    server: 'player',
+    state: 'serve',
     bannerText: '玩家發球（按 J 或 K 擊球）',
     bannerTimer: 0
   };
 
-  // 建立角色物件函式
   function createCharacter(x, facing, shirtDark, shirtMain, shirtLight) {
     return {
       x: x,
       y: GROUND_Y,
       vy: 0,
-      gravity: 0.72,
-      jumpPower: -15.5,
+      gravity: 0.70,
+      jumpPower: -16.0,
       isGrounded: true,
-      speed: 5.8,
+      speed: 6.8, // 提升移動靈活度，方便跑位接球
       facing: facing,
       walkCycle: 0,
       isMoving: false,
       swingTimer: 0,
-      swingType: 'clear', // 'clear' 或 'smash'
+      swingType: 'clear',
       colors: { shirtDark, shirtMain, shirtLight }
     };
   }
 
-  const player = createCharacter(300, 1, '#0284c7', '#0ea5e9', '#38bdf8');
-  const ai = createCharacter(980, -1, '#b91c1c', '#ef4444', '#f87171');
+  const player = createCharacter(320, 1, '#0284c7', '#0ea5e9', '#38bdf8');
+  const ai = createCharacter(960, -1, '#b91c1c', '#ef4444', '#f87171');
   ai.aiTimer = 0;
-  ai.targetX = 980;
+  ai.targetX = 960;
 
-  // 羽球物理狀態
+  // 優化羽球物理參數，讓飛行弧線更貼合場地比例
   const shuttle = {
-    x: 330,
-    y: GROUND_Y - 85,
+    x: 348,
+    y: GROUND_Y - 70,
     vx: 0,
     vy: 0,
-    gravity: 0.24,
-    drag: 0.991, // 空氣阻力模擬羽球減速下墜特性
-    angle: 0,
+    gravity: 0.21,
+    drag: 0.990,
     lastHitBy: null,
     trail: []
   };
 
-  // 輸入狀態（鍵盤 + 手機虛擬搖桿）
   const keys = { ArrowLeft: false, ArrowRight: false, ArrowUp: false, a: false, d: false, w: false, Space: false };
-  let joyAxisX = 0; // -1 到 1
+  let joyAxisX = 0;
   let isMobileMode = false;
 
-  // 切換手機按鍵版 / 電腦版
   const modeToggleBtn = document.getElementById('mode-toggle');
   const mobileControls = document.getElementById('mobile-controls');
   const pcHint = document.getElementById('pc-hint');
@@ -314,12 +301,10 @@
     }
   });
 
-  // 難度選單變更
   document.getElementById('difficulty').addEventListener('change', function(e) {
     currentDiff = DIFFICULTIES[e.target.value];
   });
 
-  // 鍵盤事件監聽
   window.addEventListener('keydown', function(e) {
     if (e.code === 'Space') { keys.Space = true; e.preventDefault(); }
     if (e.key in keys) keys[e.key] = true;
@@ -339,7 +324,6 @@
     if (e.key === 'W') keys.w = false;
   });
 
-  // 手機版輪盤（虛擬搖桿）觸控邏輯
   const joyZone = document.getElementById('joystick-zone');
   const joyKnob = document.getElementById('joystick-knob');
   let joyTouchId = null;
@@ -385,7 +369,6 @@
   joyZone.addEventListener('touchend', resetJoystick);
   joyZone.addEventListener('touchcancel', resetJoystick);
 
-  // 手機版動作按鈕綁定
   document.getElementById('btn-jump').addEventListener('touchstart', function(e) {
     e.preventDefault();
     if (player.isGrounded) {
@@ -404,60 +387,76 @@
     triggerSwing(player, 'smash');
   }, { passive: false });
 
-  // 揮拍與擊球判定
+  // 計算自動瞄準對面場地的精準速度（確保球一定能過網且落在對方場內）
+  function computeShotVelocity(fromX, fromY, isPlayer, type, isJumping) {
+    const dir = isPlayer ? 1 : -1;
+    // 目標落點 X 座標：高遠球打向對手後場，殺球打向對手前中場
+    const targetX = isPlayer
+      ? (type === 'smash' ? 880 + Math.random() * 160 : 980 + Math.random() * 170)
+      : (type === 'smash' ? 240 + Math.random() * 160 : 140 + Math.random() * 170);
+
+    const distX = Math.abs(targetX - fromX);
+
+    if (type === 'smash') {
+      // 殺球：高速直線向下壓制，確保不會下網也不會飛出界
+      const flightFrames = isJumping ? 34 : 38;
+      const vx = dir * (distX / flightFrames) * 1.18;
+      // 根據當前高度計算剛好過網並快速下墜的垂直速度
+      const heightAboveNet = NET_TOP - fromY;
+      const vy = isJumping ? Math.max(2.2, heightAboveNet / 18) : Math.max(-1.8, heightAboveNet / 22);
+      return { vx, vy };
+    } else {
+      // 高遠球：高拋物線飛過球網並落在對手後場
+      const flightFrames = 68;
+      const vx = dir * (distX / flightFrames) * 1.32;
+      const vy = -11.8 - Math.max(0, (fromY - 450) * 0.015);
+      return { vx, vy };
+    }
+  }
+
+  // 揮拍與大幅擴大的擊球判定
   function triggerSwing(char, type) {
     if (match.state === 'gameover' || match.state === 'pointPause') return;
-    if (char.swingTimer > 0) return; // 揮拍冷卻中
+    if (char.swingTimer > 0) return;
 
     char.swingTimer = 16;
     char.swingType = type;
 
     const isPlayer = (char === player);
-    const dir = isPlayer ? 1 : -1;
 
-    // 1. 若處於該方發球狀態，直接發球
+    // 1. 發球狀態
     if (match.state === 'serve' && ((isPlayer && match.server === 'player') || (!isPlayer && match.server === 'ai'))) {
       match.state = 'play';
       shuttle.lastHitBy = isPlayer ? 'player' : 'ai';
       shuttle.trail = [];
-      if (type === 'smash') {
-        shuttle.vx = dir * 15.5;
-        shuttle.vy = -8.5;
-      } else {
-        shuttle.vx = dir * 13.5;
-        shuttle.vy = -12.8;
-      }
+      const shot = computeShotVelocity(shuttle.x, shuttle.y, isPlayer, type, false);
+      shuttle.vx = shot.vx;
+      shuttle.vy = shot.vy;
       return;
     }
 
-    // 2. 比賽進行中的擊球判定範圍
+    // 2. 比賽進行中擊球判定
     if (match.state === 'play') {
-      const hitCenterX = char.x + dir * 24;
-      const hitCenterY = char.y - 95 * CHAR_SCALE;
+      // 將擊球中心設在角色身體正前方與頭頂之間的黃金區域
+      const dir = isPlayer ? 1 : -1;
+      const hitCenterX = char.x + dir * 20;
+      const hitCenterY = char.y - 85;
+
       const dx = shuttle.x - hitCenterX;
       const dy = shuttle.y - hitCenterY;
       const dist = Math.hypot(dx, dy);
 
-      // 擊球有效半徑 85px
-      if (dist < 85) {
+      // 擴大擊球半徑至 135px（覆蓋從腰部到跳躍頭頂上方），讓接球手感大幅提升
+      if (dist <= 135) {
         shuttle.lastHitBy = isPlayer ? 'player' : 'ai';
         shuttle.trail = [];
-
-        if (type === 'smash') {
-          // 殺球：球速極快，若在空中跳殺則向下壓制角度更陡
-          const airBonus = !char.isGrounded ? 3.5 : 0;
-          shuttle.vx = dir * (19.5 + airBonus);
-          shuttle.vy = !char.isGrounded ? 5.2 : 1.8;
-        } else {
-          // 高遠球：高弧度飛向對方後場深處
-          shuttle.vx = dir * (12.8 + Math.random() * 1.8);
-          shuttle.vy = -13.2;
-        }
+        const shot = computeShotVelocity(shuttle.x, shuttle.y, isPlayer, type, !char.isGrounded);
+        shuttle.vx = shot.vx;
+        shuttle.vy = shot.vy;
       }
     }
   }
 
-  // 重置發球位置
   function prepareServe(serverWho) {
     match.server = serverWho;
     match.state = 'serve';
@@ -465,31 +464,30 @@
     shuttle.vy = 0;
     shuttle.trail = [];
 
-    player.x = 300;
+    player.x = 320;
     player.y = GROUND_Y;
     player.vy = 0;
     player.isGrounded = true;
 
-    ai.x = 980;
+    ai.x = 960;
     ai.y = GROUND_Y;
     ai.vy = 0;
     ai.isGrounded = true;
 
     if (serverWho === 'player') {
       shuttle.x = player.x + 28;
-      shuttle.y = player.y - 65;
+      shuttle.y = player.y - 68;
       match.bannerText = isMobileMode ? '輪到你發球（點擊高遠球或殺球）' : '輪到你發球（按 J 高遠球 / K 殺球）';
       match.bannerTimer = 120;
     } else {
       shuttle.x = ai.x - 28;
-      shuttle.y = ai.y - 65;
+      shuttle.y = ai.y - 68;
       match.bannerText = '電腦準備發球...';
       match.bannerTimer = 60;
-      ai.aiTimer = 55; // 電腦延遲約 0.9 秒發球
+      ai.aiTimer = 50;
     }
   }
 
-  // 得分與21分制勝負判定
   function awardPoint(winner) {
     if (match.state !== 'play') return;
     match.state = 'pointPause';
@@ -506,7 +504,6 @@
     document.getElementById('p-score').textContent = match.pScore;
     document.getElementById('ai-score').textContent = match.aiScore;
 
-    // 檢查標準羽球比賽勝負條件（先達21分且領先2分，或29平後先達30分）
     const p = match.pScore;
     const a = match.aiScore;
     const playerWon = (p >= 21 && p - a >= 2) || p === 30;
@@ -522,12 +519,11 @@
       }, 900);
     } else {
       setTimeout(() => {
-        prepareServe(winner); // 得分者取得下一球發球權
+        prepareServe(winner);
       }, 1100);
     }
   }
 
-  // 重新開始比賽
   document.getElementById('restart-btn').addEventListener('click', function() {
     match.pScore = 0;
     match.aiScore = 0;
@@ -537,33 +533,28 @@
     prepareServe('player');
   });
 
-  // 電腦 AI 邏輯更新
   function updateAI() {
     ai.isMoving = false;
 
-    // 1. 電腦發球狀態
     if (match.state === 'serve' && match.server === 'ai') {
       shuttle.x = ai.x - 28;
-      shuttle.y = ai.y - 65;
+      shuttle.y = ai.y - 68;
       ai.aiTimer--;
       if (ai.aiTimer <= 0) {
-        triggerSwing(ai, Math.random() < 0.3 ? 'smash' : 'clear');
+        triggerSwing(ai, Math.random() < 0.25 ? 'smash' : 'clear');
       }
       return;
     }
 
-    // 2. 預判羽球落點並移動
     ai.aiTimer++;
     if (ai.aiTimer >= currentDiff.reactDelay) {
       ai.aiTimer = 0;
-      if (shuttle.vx > 0 && shuttle.x > NET_X - 120) {
-        // 球往電腦半場飛來：計算預估落點 + 難度誤差
-        const timeToFall = Math.max(1, (GROUND_Y - shuttle.y) / Math.max(2, shuttle.vy + 5));
+      if (shuttle.vx > 0 && shuttle.x > NET_X - 150) {
+        const timeToFall = Math.max(1, (GROUND_Y - shuttle.y) / Math.max(2, shuttle.vy + 4.5));
         let predictedX = shuttle.x + shuttle.vx * timeToFall * 0.72;
         predictedX += (Math.random() - 0.5) * currentDiff.errorMargin * 2;
-        ai.targetX = Math.max(NET_X + 45, Math.min(WIDTH - 65, predictedX));
+        ai.targetX = Math.max(NET_X + 55, Math.min(WIDTH - 75, predictedX));
       } else {
-        // 球在玩家半場時，回到中場防守站位
         ai.targetX = 950;
       }
     }
@@ -575,25 +566,21 @@
       ai.isMoving = true;
     }
 
-    // 3. 電腦揮拍與跳殺判斷
-    if (match.state === 'play' && shuttle.x > NET_X + 10) {
-      const dist = Math.hypot(shuttle.x - (ai.x - 20), shuttle.y - (ai.y - 95 * CHAR_SCALE));
-      // 球在高處且在可跳殺範圍內
-      if (shuttle.y < GROUND_Y - 125 && shuttle.y > GROUND_Y - 210 && Math.abs(shuttle.x - ai.x) < 65 && ai.isGrounded) {
-        if (Math.random() < currentDiff.smashChance * 0.25) {
+    if (match.state === 'play' && shuttle.x > NET_X + 15) {
+      const dist = Math.hypot(shuttle.x - (ai.x - 20), shuttle.y - (ai.y - 85));
+      if (shuttle.y < GROUND_Y - 120 && shuttle.y > GROUND_Y - 210 && Math.abs(shuttle.x - ai.x) < 75 && ai.isGrounded) {
+        if (Math.random() < currentDiff.smashChance * 0.22) {
           ai.vy = ai.jumpPower;
           ai.isGrounded = false;
         }
       }
-      // 進入擊球半徑立刻揮拍
-      if (dist < 78 && ai.swingTimer === 0) {
-        const chooseSmash = (shuttle.y < GROUND_Y - 95 && Math.random() < currentDiff.smashChance);
+      if (dist <= 115 && ai.swingTimer === 0) {
+        const chooseSmash = (shuttle.y < GROUND_Y - 90 && Math.random() < currentDiff.smashChance);
         triggerSwing(ai, chooseSmash ? 'smash' : 'clear');
       }
     }
   }
 
-  // 繪圖輔助函式
   function fillRoundRect(x, y, w, h, r) {
     ctx.beginPath();
     ctx.moveTo(x + r, y);
@@ -609,7 +596,6 @@
     ctx.fill();
   }
 
-  // 繪製柔和光影羽球場
   function drawCourt() {
     const wallGrad = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
     wallGrad.addColorStop(0, '#334155');
@@ -631,7 +617,6 @@
       fillRoundRect(lx - 45, 25, 90, 9, 4);
     }
 
-    // 綠色羽球場地
     const floorGrad = ctx.createLinearGradient(0, 545, 0, HEIGHT);
     floorGrad.addColorStop(0, '#15803d');
     floorGrad.addColorStop(0.3, '#16a34a');
@@ -639,7 +624,6 @@
     ctx.fillStyle = floorGrad;
     ctx.fillRect(0, 545, WIDTH, HEIGHT - 545);
 
-    // 場地白線（左右邊線與中線）
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)';
     ctx.lineWidth = 4;
     ctx.beginPath();
@@ -649,23 +633,20 @@
     ctx.moveTo(WIDTH - 80, 550); ctx.lineTo(WIDTH - 40, 665);
     ctx.stroke();
 
-    // 中央球網
     ctx.fillStyle = '#94a3b8';
-    ctx.fillRect(NET_X - 4, NET_TOP, 8, 150);
+    ctx.fillRect(NET_X - 4, NET_TOP, 8, 140);
     ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
-    ctx.fillRect(NET_X - 2, NET_TOP + 6, 4, 100);
+    ctx.fillRect(NET_X - 2, NET_TOP + 6, 4, 90);
     ctx.fillStyle = '#f8fafc';
     ctx.fillRect(NET_X - 4, NET_TOP, 8, 7);
   }
 
-  // 繪製羽球拍
   function drawRacket(handX, handY, swingTimer, swingType, isJumping) {
     ctx.save();
     ctx.translate(handX, handY);
 
     let racketAngle = -0.45;
     if (swingTimer > 0) {
-      // 揮拍動態弧線
       const progress = (16 - swingTimer) / 16;
       racketAngle = swingType === 'smash' ? (-1.4 + progress * 2.5) : (0.6 - progress * 2.0);
     } else if (isJumping) {
@@ -731,7 +712,20 @@
     ctx.save();
     ctx.translate(char.x, char.y);
 
-    // 地面影子
+    // 揮拍時顯示擊球光弧提示（讓玩家看清楚球拍有效範圍）
+    if (char.swingTimer > 0) {
+      const isPlayer = (char === player);
+      const dir = isPlayer ? 1 : -1;
+      const alpha = (char.swingTimer / 16) * 0.35;
+      ctx.strokeStyle = char.swingType === 'smash'
+        ? `rgba(250, 204, 21, ${alpha})`
+        : `rgba(255, 255, 255, ${alpha})`;
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      ctx.arc(dir * 20, -85, 115, isPlayer ? -Math.PI * 0.65 : Math.PI * 0.35, isPlayer ? Math.PI * 0.35 : Math.PI * 1.65);
+      ctx.stroke();
+    }
+
     const heightFromGround = Math.max(0, GROUND_Y - char.y);
     const shadowScale = Math.max(0.45, 1 - heightFromGround / 300) * CHAR_SCALE;
     const shadowAlpha = Math.max(0.15, 0.42 - heightFromGround / 450);
@@ -741,7 +735,6 @@
     ctx.ellipse(0, heightFromGround + 3, 50 * shadowScale, 10 * shadowScale, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // 縮放人物尺寸並設定朝向
     ctx.scale(char.facing * CHAR_SCALE, CHAR_SCALE);
 
     const isJumping = !char.isGrounded;
@@ -751,11 +744,9 @@
     ctx.translate(0, -bob);
 
     const c = char.colors;
-    // 後手臂與後腿
     drawSportLimb(0, -176, swing * 0.7, 26, 48, 16, 12, c.shirtDark, c.shirtMain, '#d99b66', '#f1c29b', false);
     drawSportLimb(0, -106, -swing, 46, 56, 22, 14, '#1e293b', '#334155', '#d99b66', '#f1c29b', true);
 
-    // 運動上衣
     const torsoGrad = ctx.createLinearGradient(-20, -185, 20, -100);
     torsoGrad.addColorStop(0, c.shirtDark);
     torsoGrad.addColorStop(0.5, c.shirtMain);
@@ -766,11 +757,9 @@
     ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
     ctx.fillRect(10, -180, 4, 74);
 
-    // 運動短褲
     ctx.fillStyle = '#1e293b';
     fillRoundRect(-19, -112, 38, 22, 6);
 
-    // 頭部與運動頭帶
     ctx.fillStyle = '#e0a978';
     ctx.fillRect(-6, -197, 12, 14);
 
@@ -791,10 +780,8 @@
     ctx.fillStyle = '#f8fafc';
     ctx.fillRect(-15, -224, 30, 5);
 
-    // 前腿
     drawSportLimb(0, -106, swing, 46, 56, 23, 15, '#1e293b', '#475569', '#e5ad7b', '#fed7aa', true);
 
-    // 持拍手臂與羽球拍
     let armAngle = -0.35 - swing * 0.5;
     if (char.swingTimer > 0) {
       const p = (16 - char.swingTimer) / 16;
@@ -813,9 +800,7 @@
     ctx.restore();
   }
 
-  // 繪製羽球與飛行尾跡
   function drawShuttle() {
-    // 殺球或高速飛行軌跡
     if (shuttle.trail.length > 1) {
       for (let i = 1; i < shuttle.trail.length; i++) {
         const alpha = (i / shuttle.trail.length) * 0.35;
@@ -828,12 +813,19 @@
       }
     }
 
+    // 地面羽球垂直投影指示點（幫助判斷羽球前後落點位置）
+    if (match.state === 'play') {
+      ctx.fillStyle = 'rgba(250, 204, 21, 0.45)';
+      ctx.beginPath();
+      ctx.ellipse(shuttle.x, GROUND_Y + 4, 14, 4, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
     ctx.save();
     ctx.translate(shuttle.x, shuttle.y);
     const angle = (shuttle.vx === 0 && shuttle.vy === 0) ? -Math.PI / 4 : Math.atan2(shuttle.vy, shuttle.vx);
     ctx.rotate(angle);
 
-    // 白色羽毛裙部
     ctx.fillStyle = '#f8fafc';
     ctx.beginPath();
     ctx.moveTo(4, -4);
@@ -844,7 +836,6 @@
     ctx.closePath();
     ctx.fill();
 
-    // 紅色軟木球頭
     ctx.fillStyle = '#ef4444';
     ctx.beginPath();
     ctx.arc(5, 0, 5.5, 0, Math.PI * 2);
@@ -853,9 +844,7 @@
     ctx.restore();
   }
 
-  // 主遊戲迴圈
   function loop() {
-    // 1. 玩家移動控制（鍵盤或手機虛擬搖桿）
     player.isMoving = false;
     let moveInput = 0;
     if (keys.ArrowLeft || keys.a) moveInput -= 1;
@@ -864,23 +853,19 @@
 
     if (moveInput !== 0 && match.state !== 'gameover') {
       player.x += moveInput * player.speed;
-      // 限制玩家只能活動在左側半場（不越過球網）
       player.x = Math.max(65, Math.min(NET_X - 38, player.x));
       player.isMoving = true;
     }
 
-    // 玩家跳躍控制
     if ((keys.Space || keys.ArrowUp || keys.w) && player.isGrounded && match.state !== 'gameover') {
       player.vy = player.jumpPower;
       player.isGrounded = false;
     }
 
-    // 2. 更新 AI
     if (match.state !== 'gameover' && match.state !== 'pointPause') {
       updateAI();
     }
 
-    // 3. 更新雙方重力、步伐與揮拍動畫
     [player, ai].forEach(char => {
       if (!char.isGrounded) {
         char.y += char.vy;
@@ -901,11 +886,10 @@
       }
     });
 
-    // 4. 更新羽球物理與得分判定
     if (match.state === 'serve') {
       if (match.server === 'player') {
         shuttle.x = player.x + 28;
-        shuttle.y = player.y - 65;
+        shuttle.y = player.y - 68;
       }
     } else if (match.state === 'play') {
       shuttle.trail.push({ x: shuttle.x, y: shuttle.y });
@@ -916,39 +900,33 @@
       shuttle.x += shuttle.vx;
       shuttle.y += shuttle.vy;
 
-      // 球網碰撞判定
+      // 球網碰撞
       if (Math.abs(shuttle.x - NET_X) < 10 && shuttle.y >= NET_TOP) {
-        // 撞網反彈下墜
         shuttle.vx *= -0.35;
         shuttle.x = shuttle.x < NET_X ? NET_X - 11 : NET_X + 11;
       }
 
-      // 落地與出界得分判定
+      // 落地與出界判定
       if (shuttle.y >= GROUND_Y + 5) {
         shuttle.y = GROUND_Y + 5;
-        // 落在左側（玩家半場）-> 電腦得分；落在右側（電腦半場）-> 玩家得分
         if (shuttle.x < NET_X) {
           awardPoint('ai');
         } else {
           awardPoint('player');
         }
       } else if (shuttle.x < 40) {
-        // 飛出玩家底線外：若是玩家自己打出去算玩家出界（電腦得分），若是電腦殺出界算玩家得分
         awardPoint(shuttle.lastHitBy === 'ai' ? 'player' : 'ai');
       } else if (shuttle.x > WIDTH - 40) {
-        // 飛出電腦底線外：若是玩家打太用力出界（電腦得分），若是電腦自失出界（玩家得分）
         awardPoint(shuttle.lastHitBy === 'player' ? 'ai' : 'player');
       }
     }
 
-    // 5. 畫面繪製
     ctx.clearRect(0, 0, WIDTH, HEIGHT);
     drawCourt();
     drawCharacter(player);
     drawCharacter(ai);
     drawShuttle();
 
-    // 提示橫幅繪製
     if (match.bannerTimer > 0) {
       match.bannerTimer--;
       ctx.save();
@@ -964,7 +942,6 @@
     requestAnimationFrame(loop);
   }
 
-  // 初始化第一球並啟動
   prepareServe('player');
   loop();
 </script>
